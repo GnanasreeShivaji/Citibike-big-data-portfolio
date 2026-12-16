@@ -1,0 +1,17 @@
+[project]
+name = "nyc-citibike-bi-portfolio"
+version = "0.1.0"
+description = "Big Data & Business Intelligence portfolio project: NYC Citi Bike 2023 & Weather Medallion Lakehouse (DuckDB + PySpark)"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "duckdb>=1.1.0",
+    "pandas>=2.2.0",
+    "pyarrow>=17.0.0",
+    "pyspark>=3.5.0",
+    "pytest>=8.3.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
