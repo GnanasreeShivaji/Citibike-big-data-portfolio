@@ -1,7 +1,14 @@
 # NYC Citi Bike 2023 & Weather — Medallion Lakehouse Portfolio Project
 
 **Course:** Big Data & Business Intelligence (`BST-CS4BD-08`, SRH University)  
-**Stack:** Python 3.12 (`uv`), **DuckDB 2.0** (primary engine), **Apache Parquet (ZSTD + Hive partitioning)**, **PySpark 4.3** (scale-out benchmark), **pytest** (automated data contract), **BI-ready CSV/Parquet Gold Marts** (Power BI / Looker Studio / Tableau ready).
+**Stack:** Python 3.12 (`uv`), **DuckDB 2.0** (primary engine), **Apache Parquet (ZSTD + Hive partitioning)**, **PySpark 4.3** (scale-out benchmark), **pytest** (automated data contract), **AWS S3** (cloud Medallion lakehouse storage), **Google Looker Studio** (5-page dark-theme BI dashboard).
+
+---
+
+## Live Interactive Dashboard (Google Looker Studio)
+
+- **[Open 5-Page Dark-Theme Dashboard](https://datastudio.google.com/reporting/1b088d8e-dfdf-48bd-8b6c-23987a0be448)** *(Pages: Executive · Commute & Fleet · Rebalancing · Weather & Season · Data Quality)*
+- Full build specification & calculated fields: [docs/looker_studio_guide.md](docs/looker_studio_guide.md)
 
 ---
 
@@ -127,6 +134,16 @@ uv sync --python 3.12
 .venv/bin/python run_pipeline.py --with-spark
 # or standalone:
 .venv/bin/python -m src.spark_benchmark
+```
+
+### 5. Sync Medallion Layers to AWS S3 *(optional)*
+Configure AWS credentials once via `aws configure`, then sync `data/` (`bronze/`, `silver/`, `quarantine/`, `gold/`):
+```bash
+# Option A: AWS CLI
+aws s3 sync data/ s3://<your-bucket-name>/data/
+
+# Option B: Python pipeline flag (requires boto3)
+.venv/bin/python run_pipeline.py --upload-s3 s3://<your-bucket-name>/data/
 ```
 
 ---

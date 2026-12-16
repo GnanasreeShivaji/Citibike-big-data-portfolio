@@ -1,8 +1,9 @@
 """Single-command idempotent orchestrator for the NYC Citi Bike Medallion pipeline.
 
 Usage:
-    .venv/bin/python run_pipeline.py               # Run Bronze -> Silver/Quarantine -> Gold
-    .venv/bin/python run_pipeline.py --with-spark  # Also run PySpark scale-out benchmark
+    .venv/bin/python run_pipeline.py                                  # Bronze -> Silver -> Gold
+    .venv/bin/python run_pipeline.py --with-spark                     # Also run PySpark benchmark
+    .venv/bin/python run_pipeline.py --upload-s3 s3://bucket/data/    # Also sync data/ to AWS S3
 """
 
 from __future__ import annotations
@@ -11,9 +12,38 @@ import argparse
 import time
 
 from src import bronze, gold, silver
+from src.config import DATA_DIR
 
 
-def main(with_spark: bool = False) -> None:
+def _upload_data_to_s3(s3_uri: str) -> int:
+    """Upload generated Medallion layers under data/ to an S3 URI using boto3."""
+    try:
+        import boto3
+    except ImportError as exc:
+        raise SystemExit(
+            "boto3 is required for --upload-s3. Install it with: uv add boto3"
+        ) from exc
+
+    if not s3_uri.startswith("s3://"):
+        raise ValueError(f"Expected s3:// URI, got: {s3_uri}")
+
+    bucket_and_prefix = s3_uri[5:].strip("/")
+    parts = bucket_and_prefix.split("/", 1)
+    bucket = parts[0]
+    prefix = parts[1].rstrip("/") if len(parts) > 1 else ""
+
+    s3 = boto3.client("s3")
+    uploaded = 0
+    for file_path in sorted(DATA_DIR.rglob("*")):
+        if file_path.is_file() and not file_path.name.startswith("."):
+            rel = file_path.relative_to(DATA_DIR).as_posix()
+            key = f"{prefix}/{rel}" if prefix else rel
+            s3.upload_file(str(file_path), bucket, key)
+            uploaded += 1
+    return uploaded
+
+
+def main(with_spark: bool = False, upload_s3: str | None = None) -> None:
     t_start = time.perf_counter()
     print("=" * 70)
     print("NYC Citi Bike 2023 Medallion Lakehouse Pipeline (DuckDB + Parquet)")
@@ -59,6 +89,12 @@ def main(with_spark: bool = False) -> None:
             f"Silver rows match = {sp_res['rows_match']} ({sp_res['spark_silver_rows']:,})"
         )
 
+    if upload_s3:
+        print(f"\n[Cloud] Uploading data/ Medallion layers to {upload_s3}...")
+        t_s3 = time.perf_counter()
+        count = _upload_data_to_s3(upload_s3)
+        print(f"  -> S3 Upload OK ({time.perf_counter() - t_s3:.2f}s): {count} files uploaded.")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the NYC Citi Bike Medallion pipeline.")
@@ -67,5 +103,11 @@ if __name__ == "__main__":
         action="store_true",
         help="Also run the PySpark scale-out comparison benchmark.",
     )
+    parser.add_argument(
+        "--upload-s3",
+        type=str,
+        default=None,
+        help="Optional S3 destination URI (e.g. s3://my-bucket/data/) to upload generated layers via boto3.",
+    )
     args = parser.parse_args()
-    main(with_spark=args.with_spark)
+    main(with_spark=args.with_spark, upload_s3=args.upload_s3)
